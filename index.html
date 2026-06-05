@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Threat Brief — Daily Intel</title>
+<style>
+  /* Satoshi-class display + JetBrains Mono for data, per taste directives */
+  @import url('https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap');
+
+  :root{
+    --bg:#0e0f11;          /* off-black, not #000 */
+    --surface:#141518;
+    --surface-2:#191b1f;
+    --line:#26282d;
+    --line-soft:#1e2024;
+    --text:#e7e8ea;
+    --muted:#8c9097;
+    --faint:#5b5f66;
+    --accent:#3f8f6b;      /* desaturated emerald, <80% sat */
+    --accent-soft:#284a3b;
+    --rose:#b65564;        /* desaturated, for fail/wrong */
+    --rose-soft:#3a2127;
+    --amber:#b08a3e;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html{-webkit-font-smoothing:antialiased}
+  body{
+    background:var(--bg);
+    color:var(--text);
+    font-family:'Sora',sans-serif;
+    line-height:1.5;
+    min-height:100dvh;
+  }
+  /* fixed grain — pointer-events none, no scroll repaint */
+  .grain{
+    position:fixed;inset:0;pointer-events:none;z-index:50;opacity:.025;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+
+  .shell{max-width:880px;margin:0 auto;padding:0 24px 96px}
+
+  /* ---- masthead: asymmetric, left-weighted ---- */
+  header{
+    display:grid;grid-template-columns:1fr auto;align-items:end;gap:16px;
+    padding:40px 0 22px;border-bottom:1px solid var(--line);margin-bottom:36px;
+  }
+  .mast-label{font-family:'JetBrains Mono';font-size:11px;letter-spacing:3px;color:var(--accent);text-transform:uppercase;margin-bottom:10px}
+  .mast-title{font-size:34px;font-weight:700;letter-spacing:-1px;line-height:1}
+  .mast-title span{color:var(--muted);font-weight:400}
+  .mast-meta{text-align:right;font-family:'JetBrains Mono';font-size:11px;color:var(--faint);line-height:1.8}
+  .mast-meta b{color:var(--text);font-weight:500}
+  @media(max-width:600px){
+    header{grid-template-columns:1fr}
+    .mast-meta{text-align:left}
+    .mast-title{font-size:27px}
+  }
+
+  /* ---- streak strip ---- */
+  .strip{
+    display:flex;justify-content:space-between;align-items:center;
+    border-top:1px solid var(--line-soft);border-bottom:1px solid var(--line-soft);
+    padding:14px 0;margin-bottom:32px;font-family:'JetBrains Mono';font-size:12px;
+  }
+  .strip .item{display:flex;flex-direction:column;gap:3px}
+  .strip .k{color:var(--faint);font-size:10px;letter-spacing:2px;text-transform:uppercase}
+  .strip .v{color:var(--text);font-size:18px;font-weight:500}
+  .strip .v.acc{color:var(--accent)}
+
+  /* ---- scenario ---- */
+  .stage-label{
+    font-family:'JetBrains Mono';font-size:11px;letter-spacing:2px;color:var(--faint);
+    text-transform:uppercase;margin-bottom:14px;display:flex;align-items:center;gap:10px;
+  }
+  .stage-label .dot{width:7px;height:7px;border-radius:50%;background:var(--accent);
+    box-shadow:0 0 0 0 var(--accent);animation:breathe 2.4s ease-in-out infinite}
+  @keyframes breathe{0%,100%{opacity:.4}50%{opacity:1}}
+
+  .scenario{
+    font-size:21px;font-weight:500;line-height:1.55;letter-spacing:-.3px;
+    max-width:60ch;margin-bottom:8px;
+  }
+  .scenario .ioc{
+    font-family:'JetBrains Mono';font-size:.85em;background:var(--surface-2);
+    border:1px solid var(--line);padding:1px 7px;border-radius:4px;color:var(--accent);
+  }
+  .prompt-q{color:var(--muted);font-size:15px;margin:20px 0 4px;max-width:60ch}
+
+  /* ---- question blocks ---- */
+  .qblock{margin-top:30px;opacity:0;transform:translateY(8px);
+    animation:rise .5s cubic-bezier(.16,1,.3,1) forwards}
+  .qblock:nth-child(1){animation-delay:.05s}
+  .qblock:nth-child(2){animation-delay:.13s}
+  .qblock:nth-child(3){animation-delay:.21s}
+  @keyframes rise{to{opacity:1;transform:none}}
+
+  .qlabel{font-family:'JetBrains Mono';font-size:10px;letter-spacing:2px;
+    text-transform:uppercase;color:var(--faint);margin-bottom:12px;
+    display:flex;justify-content:space-between}
+  .qlabel .step{color:var(--accent)}
+
+  /* options: divided rows, no card boxes */
+  .opts{border-top:1px solid var(--line-soft)}
+  .opt{
+    width:100%;text-align:left;background:none;border:none;cursor:pointer;
+    border-bottom:1px solid var(--line-soft);padding:16px 4px;
+    color:var(--text);font-family:'Sora';font-size:15.5px;
+    display:flex;align-items:center;gap:14px;
+    transition:all .25s cubic-bezier(.16,1,.3,1);
+  }
+  .opt .marker{
+    font-family:'JetBrains Mono';font-size:12px;color:var(--faint);
+    border:1px solid var(--line);width:24px;height:24px;flex:none;
+    display:flex;align-items:center;justify-content:center;border-radius:5px;
+    transition:all .25s;
+  }
+  .opt:hover{padding-left:12px;color:#fff}
+  .opt:hover .marker{border-color:var(--accent);color:var(--accent)}
+  .opt:active{transform:scale(.992)}
+  .opt.correct{color:var(--accent)}
+  .opt.correct .marker{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+  .opt.wrong{color:var(--rose)}
+  .opt.wrong .marker{background:var(--rose-soft);border-color:var(--rose);color:var(--rose)}
+  .opt:disabled{cursor:default}
+  .opt:disabled:hover{padding-left:4px}
+  .opt.dim{opacity:.4}
+
+  /* debrief */
+  .debrief{
+    margin-top:18px;padding:18px 20px;background:var(--surface);
+    border-left:2px solid var(--accent);border-radius:0 6px 6px 0;
+    font-size:14px;line-height:1.65;color:var(--muted);
+    max-height:0;opacity:0;overflow:hidden;padding-top:0;padding-bottom:0;
+    transition:all .45s cubic-bezier(.16,1,.3,1);
+  }
+  .debrief.show{max-height:280px;opacity:1;padding-top:18px;padding-bottom:18px}
+  .debrief.bad{border-left-color:var(--rose)}
+  .debrief b{color:var(--text);font-weight:600}
+  .debrief .verdict{font-family:'JetBrains Mono';font-size:11px;letter-spacing:2px;
+    text-transform:uppercase;color:var(--accent);display:block;margin-bottom:8px}
+  .debrief.bad .verdict{color:var(--rose)}
+
+  /* CTA */
+  .cta{
+    display:inline-flex;align-items:center;gap:10px;margin-top:30px;
+    background:var(--text);color:var(--bg);border:none;cursor:pointer;
+    font-family:'Sora';font-weight:600;font-size:14px;letter-spacing:.2px;
+    padding:14px 26px;border-radius:8px;
+    transition:transform .2s cubic-bezier(.16,1,.3,1),background .2s;
+  }
+  .cta:hover{background:#fff}
+  .cta:active{transform:translateY(1px)}
+  .cta .arrow{font-family:'JetBrains Mono';transition:transform .25s}
+  .cta:hover .arrow{transform:translateX(4px)}
+  .cta.hidden{display:none}
+
+  /* ---- result ---- */
+  .result-head{font-size:13px;font-family:'JetBrains Mono';letter-spacing:3px;
+    text-transform:uppercase;color:var(--accent);margin-bottom:18px}
+  .verdict-big{font-size:40px;font-weight:700;letter-spacing:-1.5px;line-height:1.05;margin-bottom:8px}
+  .verdict-sub{color:var(--muted);font-size:15px;max-width:54ch;margin-bottom:34px}
+
+  /* result rows — lines, not cards */
+  .rrow{display:flex;justify-content:space-between;align-items:baseline;
+    padding:16px 0;border-bottom:1px solid var(--line-soft);font-family:'JetBrains Mono')}
+  .rrow .rk{color:var(--faint);font-size:12px;letter-spacing:1.5px;text-transform:uppercase;font-family:'JetBrains Mono'}
+  .rrow .rv{font-size:22px;font-weight:500;font-family:'JetBrains Mono'}
+  .rrow .rv.good{color:var(--accent)}
+
+  /* share grid */
+  .share{margin-top:30px}
+  .share-label{font-size:11px;font-family:'JetBrains Mono';letter-spacing:2px;color:var(--faint);text-transform:uppercase;margin-bottom:12px}
+  .squares{display:flex;gap:7px;font-size:24px;letter-spacing:3px}
+  .copy-line{margin-top:14px;font-family:'JetBrains Mono';font-size:12px;color:var(--faint)}
+
+  .hidden{display:none}
+  .foot{margin-top:60px;padding-top:20px;border-top:1px solid var(--line-soft);
+    font-family:'JetBrains Mono';font-size:11px;color:var(--faint);
+    display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
+  .foot .accent{color:var(--accent)}
+</style>
+</head>
+<body>
+<div class="grain"></div>
+<div class="shell">
+
+  <header>
+    <div>
+      <div class="mast-label">Daily Intelligence</div>
+      <div class="mast-title">Threat Brief<span> // No. <span id="briefNo">047</span></span></div>
+    </div>
+    <div class="mast-meta">
+      <div id="dateLine">—</div>
+      <div>CLASSIFICATION <b>TLP:CLEAR</b></div>
+    </div>
+  </header>
+
+  <div class="strip">
+    <div class="item"><span class="k">Streak</span><span class="v" id="sStreak">0</span></div>
+    <div class="item"><span class="k">Cleared</span><span class="v" id="sCleared">0 / 3</span></div>
+    <div class="item"><span class="k">Accuracy</span><span class="v acc" id="sAcc">—</span></div>
+    <div class="item"><span class="k">Window</span><span class="v" id="sWindow">3 STAGES</span></div>
+  </div>
+
+  <!-- BRIEF / GAME -->
+  <div id="play">
+    <div class="stage-label"><span class="dot"></span><span id="stageTag">Inbound Signal · Stage 1 of 3</span></div>
+    <div class="scenario" id="scenario"></div>
+    <div class="prompt-q" id="promptQ"></div>
+    <div id="qHost"></div>
+    <div class="debrief" id="debrief"><span class="verdict" id="verdict"></span><span id="debriefBody"></span></div>
+    <button class="cta hidden" id="advance"><span id="advanceTxt">Next stage</span><span class="arrow">→</span></button>
+  </div>
+
+  <!-- RESULT -->
+  <div id="result" class="hidden">
+    <div class="result-head">Brief Closed</div>
+    <div class="verdict-big" id="rVerdict"></div>
+    <div class="verdict-sub" id="rSub"></div>
+    <div class="rrow"><span class="rk">Stages cleared</span><span class="rv good" id="rCleared"></span></div>
+    <div class="rrow"><span class="rk">Read accuracy</span><span class="rv" id="rAcc"></span></div>
+    <div class="rrow"><span class="rk">Streak</span><span class="rv" id="rStreak"></span></div>
+    <div class="rrow"><span class="rk">Analyst standing</span><span class="rv good" id="rRank"></span></div>
+    <div class="share">
+      <div class="share-label">Shareable result</div>
+      <div class="squares" id="squares"></div>
+      <div class="copy-line" id="copyLine">Threat Brief #047 — tap to copy</div>
+    </div>
+    <button class="cta" id="replay"><span>Run another brief</span><span class="arrow">↺</span></button>
+  </div>
+
+  <div class="foot">
+    <span>DARK FIRE SECURITY · <span class="accent">Threat Intelligence Cell</span></span>
+    <span id="footSeed">SEED —</span>
+  </div>
+
+</div>
+
+<script>
+// ---- BRIEF POOL: each brief = 3 sequential stages around one scenario ----
+const BRIEFS = [
+  {
+    no:"047", seed:"NEBULA-7",
+    scenario:`At 02:14, your SIEM flags 4,200 outbound DNS queries in 90 seconds from a single accounting workstation, all to subdomains of <span class="ioc">c2.helios-update[.]net</span> — each query carrying a long, random-looking label.`,
+    stages:[
+      {
+        q:"What technique does this traffic pattern most likely represent?",
+        opts:["DNS tunneling — data exfiltration over query labels","Standard DNS cache warming","NTP amplification","Reverse DNS sweep"],
+        a:0,
+        verdictGood:"Correct read",
+        why:"High-volume queries with long, high-entropy labels to one domain are the signature of <b>DNS tunneling</b> — encoding stolen data into subdomain strings to slip past firewalls that trust port 53."
+      },
+      {
+        q:"First containment move, before eradication?",
+        opts:["Sinkhole / block the C2 domain and isolate the host","Reimage the machine immediately","Email the user to stop browsing","Open a low-priority ticket for morning"],
+        a:0,
+        verdictGood:"Sound triage",
+        why:"Per NIST IR, <b>containment precedes eradication</b>. Sinkhole the domain and network-isolate the host to stop exfil and preserve forensic evidence — don't reimage and destroy the artifacts yet."
+      },
+      {
+        q:"Which control would have blocked this exfil channel up front?",
+        opts:["Egress filtering / DNS to approved resolvers only","Stronger Wi-Fi password","Disabling USB ports","A longer screensaver timeout"],
+        a:0,
+        verdictGood:"Brief closed clean",
+        why:"<b>Egress filtering</b> forcing all DNS through monitored internal resolvers (and blocking direct outbound 53) kills tunneling channels. Defense in depth: detection caught it, but prevention should have stopped it."
+      }
+    ]
+  },
+  {
+    no:"048", seed:"GRANITE-2",
+    scenario:`An employee forwards you an email from <span class="ioc">it-helpdesk@vumc-support[.]co</span> warning their mailbox is "over quota" and they must <span class="ioc">re-validate within 2 hours</span> via a linked portal that perfectly mimics the real login page.`,
+    stages:[
+      {
+        q:"Beyond the spoofed domain, which element is the strongest psychological lever here?",
+        opts:["Manufactured urgency / scarcity","The company logo","The word 'mailbox'","The time of day sent"],
+        a:0,
+        verdictGood:"Correct read",
+        why:"<b>Urgency</b> ('within 2 hours') is the core social-engineering lever — it short-circuits deliberate thinking. The lookalike domain (.co vs the real org) is the technical tell."
+      },
+      {
+        q:"The user already entered credentials. Highest-priority response?",
+        opts:["Force password reset + revoke active sessions","Delete the email","Tell them to be more careful","Run a full disk scan first"],
+        a:0,
+        verdictGood:"Sharp response",
+        why:"Assume the credentials are compromised <b>now</b>. Reset the password and <b>revoke existing tokens/sessions</b> — a reset alone won't kill a session the attacker already opened. Then check for inbox rules they may have planted."
+      },
+      {
+        q:"Which control most reduces the blast radius if credentials are phished again?",
+        opts:["Phishing-resistant MFA (FIDO2 / hardware keys)","Longer passwords only","Monthly security newsletter","Blocking all external email"],
+        a:0,
+        verdictGood:"Brief closed clean",
+        why:"<b>Phishing-resistant MFA</b> (FIDO2/WebAuthn) binds auth to the legit origin, so a harvested password is useless on a spoofed page. SMS codes still help but are phishable via real-time relay."
+      }
+    ]
+  },
+  {
+    no:"049", seed:"OBSIDIAN-5",
+    scenario:`Files across a file server are renamed with a <span class="ioc">.lokix</span> extension. A note named <span class="ioc">RESTORE_FILES.txt</span> demands payment in crypto. Backups exist, but the backup server shares the same domain credentials and was reachable from the infected host.`,
+    stages:[
+      {
+        q:"What is the most urgent concern about those backups?",
+        opts:["They may be encrypted/deleted too — not truly isolated","They're in the wrong file format","They're too old to matter","They need recompressing"],
+        a:0,
+        verdictGood:"Correct read",
+        why:"Reachable backups using shared domain creds are a prime ransomware target. Without an <b>air-gapped or immutable</b> copy, attackers encrypt the backups too. This is why the 3-2-1 rule includes one offline copy."
+      },
+      {
+        q:"Recovery sequence — what comes first?",
+        opts:["Isolate, verify a clean backup, then rebuild from known-good","Pay the ransom to save time","Restore over the live infected systems","Reboot everything and hope"],
+        a:0,
+        verdictGood:"Disciplined recovery",
+        why:"<b>Isolate first</b>, confirm a backup predates the compromise and is malware-free, rebuild hosts from known-good images, then restore data. Restoring onto still-infected systems just re-encrypts everything."
+      },
+      {
+        q:"Single most effective architectural fix going forward?",
+        opts:["Immutable / offline backups + network segmentation","Buy a bigger backup drive","Change the file extension policy","Disable the recycle bin"],
+        a:0,
+        verdictGood:"Brief closed clean",
+        why:"<b>Immutable backups</b> (can't be altered once written) plus <b>segmentation</b> so a compromised endpoint can't reach backup infrastructure. Separate credentials for the backup tier are non-negotiable."
+      }
+    ]
+  }
+];
+
+const $=id=>document.getElementById(id);
+let brief, stageIdx, picks, firstTry;
+
+function pickBrief(){
+  // rotate by day so it feels "daily", but vary on replay
+  const seedDay=Math.floor(Date.now()/86400000);
+  return BRIEFS[seedDay % BRIEFS.length];
+}
+
+function init(fromReplay){
+  brief = fromReplay ? BRIEFS[(BRIEFS.indexOf(brief)+1)%BRIEFS.length] : pickBrief();
+  stageIdx=0; picks=[]; firstTry=[];
+  $("briefNo").textContent=brief.no;
+  $("footSeed").textContent="SEED "+brief.seed;
+  $("dateLine").textContent=new Date().toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',year:'numeric'}).toUpperCase();
+  $("scenario").innerHTML=brief.scenario;
+  $("result").classList.add("hidden");
+  $("play").classList.remove("hidden");
+  updateStrip();
+  renderStage();
+}
+
+function updateStrip(){
+  const cleared=firstTry.filter(Boolean).length;
+  $("sCleared").textContent=cleared+" / 3";
+  $("sStreak").textContent=cleared===picks.length&&picks.length>0?cleared:cleared;
+  const answered=picks.length;
+  $("sAcc").textContent= answered? Math.round((cleared/answered)*100)+"%" : "—";
+}
+
+function renderStage(){
+  const st=brief.stages[stageIdx];
+  $("stageTag").textContent=`Inbound Signal · Stage ${stageIdx+1} of 3`;
+  $("promptQ").textContent="";
+  $("advance").classList.add("hidden");
+  const d=$("debrief"); d.className="debrief";
+
+  const host=$("qHost"); host.innerHTML="";
+  const block=document.createElement("div"); block.className="qblock";
+  const lbl=document.createElement("div"); lbl.className="qlabel";
+  lbl.innerHTML=`<span>Assessment</span><span class="step">Q${stageIdx+1} / 3</span>`;
+  block.appendChild(lbl);
+  $("promptQ").textContent=st.q;
+
+  const opts=document.createElement("div"); opts.className="opts";
+  const letters=["A","B","C","D"];
+  st.opts.forEach((o,i)=>{
+    const b=document.createElement("button");
+    b.className="opt";
+    b.innerHTML=`<span class="marker">${letters[i]}</span><span>${o}</span>`;
+    b.onclick=()=>choose(i,b,st);
+    opts.appendChild(b);
+  });
+  block.appendChild(opts);
+  host.appendChild(block);
+}
+
+function choose(i,btn,st){
+  const all=[...document.querySelectorAll(".opt")];
+  if(all.some(o=>o.disabled)) return; // already answered
+  all.forEach(o=>o.disabled=true);
+  const correct = i===st.a;
+  firstTry[stageIdx]=correct;
+  picks[stageIdx]=i;
+
+  if(correct){ btn.classList.add("correct"); }
+  else{
+    btn.classList.add("wrong");
+    all[st.a].classList.add("correct");
+  }
+  all.forEach((o,idx)=>{ if(idx!==i && idx!==st.a) o.classList.add("dim"); });
+
+  const d=$("debrief");
+  d.className="debrief show"+(correct?"":" bad");
+  $("verdict").textContent=correct?st.verdictGood:"Misread — note the signal";
+  $("debriefBody").innerHTML=st.why;
+
+  const adv=$("advance");
+  $("advanceTxt").textContent = stageIdx>=brief.stages.length-1 ? "Close the brief" : "Next stage";
+  adv.classList.remove("hidden");
+  updateStrip();
+}
+
+function advance(){
+  stageIdx++;
+  if(stageIdx>=brief.stages.length){ finish(); return; }
+  renderStage();
+}
+
+function finish(){
+  $("play").classList.add("hidden");
+  $("result").classList.remove("hidden");
+  const cleared=firstTry.filter(Boolean).length;
+  const acc=Math.round((cleared/brief.stages.length)*100);
+
+  let v,sub,rank;
+  if(cleared===3){ v="Clean Read."; sub="All three stages cleared on the first pass. You triaged, contained, and hardened without a misstep."; rank="LEAD ANALYST"; }
+  else if(cleared===2){ v="Solid, One Slip."; sub="You read the threat well but missed a stage. Re-check the debrief on the one that got past you."; rank="ANALYST"; }
+  else if(cleared===1){ v="Caught the Signal."; sub="You spotted part of the picture. The debriefs above fill the gaps — worth a second pass."; rank="JR ANALYST"; }
+  else{ v="Brief Compromised."; sub="The intel slipped past on every stage. Read the debriefs — each one maps to a real Security+ domain."; rank="TRAINEE"; }
+
+  $("rVerdict").textContent=v;
+  $("rSub").textContent=sub;
+  $("rCleared").textContent=cleared+" / 3";
+  $("rAcc").textContent=acc+"%";
+  $("rStreak").textContent=cleared===3?"+1":"reset";
+  $("rRank").textContent=rank;
+
+  const sq=firstTry.map(ok=>ok?"◼":"◻").join(" ");
+  $("squares").innerHTML=firstTry.map(ok=>`<span style="color:${ok?'var(--accent)':'var(--rose)'}">${ok?'◼':'◻'}</span>`).join("");
+  const copyText=`Threat Brief #${brief.no}\n${sq}\n${cleared}/3 cleared`;
+  $("copyLine").textContent=`Threat Brief #${brief.no} — ${sq}  ·  tap to copy`;
+  $("copyLine").onclick=()=>{
+    navigator.clipboard?.writeText(copyText);
+    $("copyLine").textContent="copied to clipboard ✓";
+  };
+}
+
+$("advance").onclick=advance;
+$("replay").onclick=()=>init(true);
+init(false);
+</script>
+</body>
+</html>
